@@ -37,6 +37,7 @@
 - `labels` 列出 26 种天气键和中英文名。`weatherIcon(key, night)` 返回 SVG 路径，`hourText(hour)` 格式化时间。
 - 初始化可用 `light` 提亮配色，`refraction` 开启第二层 WebGL 玻璃折射。`onTone({color, glass, ink})` 在初始化和场景变化时返回天空、玻璃和文字的 CSS 颜色。内部变量以 `--wp-` 开头。
 - `attachGlass(element)` 让粒子碰撞卡片并附着水珠。移除卡片前调用 `detachGlass(element)`。销毁实例调用 `stop()`，可重复调用。
+- 雨雪粒子跟随浏览器的动画回调（requestAnimationFrame）绘制，即使屏幕支持 120 Hz，Safari 默认优先以接近 60 fps 更新网页（Prefer Page Rendering Updates near 60fps），实际帧率还受负载影响。
 - `renderer` 返回 webgl 或 gradient。缺少 WebGL 时显示静态渐变，缺少 WebGPU 时用 Canvas 2D 画闪电。`hdr` 表示高动态范围闪电渲染器是否激活。页面隐藏时暂停，遵循系统减少动态效果设置。雷暴含闪光。
 - 已安装 React 时，从 `weatherpane/react` 导入 `useSky`，调用 `const sky = useSky(containerRef, {condition:'snow'})`。挂载后在 effect 中访问 `sky.current`，卸载时自动清理。
 

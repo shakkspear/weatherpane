@@ -37,6 +37,7 @@ Open the downloaded demo/index.html directly or copy it to a static host. For an
 - `labels` maps condition keys to English and Chinese names. `weatherIcon(key, night)` returns SVG path data. `hourText(hour)` formats the clock.
 - Creation options include `light` for a brighter palette, `refraction` for a second WebGL pass and `onTone({color, glass, ink})` for CSS color strings on paint or scene changes. Internal styles use the `--wp-` prefix.
 - `attachGlass(element)` enables collisions and water. Call `detachGlass(element)` before removing a panel. `stop()` disposes the whole instance and can be called twice.
+- Rain and snow follow browser animation callbacks (requestAnimationFrame), so a 120 Hz display can still run near 60 fps when Safari uses its default “Prefer Page Rendering Updates near 60fps” setting.
 - `renderer` reports webgl or gradient. Without WebGL the sky is static. Lightning uses Canvas 2D when WebGPU is unavailable. `hdr` indicates an active high dynamic range renderer. Motion pauses in hidden tabs and respects reduced motion. Storm scenes can flash.
 - With React installed, import `useSky` from `weatherpane/react` and call `const sky = useSky(containerRef, {condition:'snow'})`. The hook owns cleanup. Access `sky.current` in an effect after mounting.
 
