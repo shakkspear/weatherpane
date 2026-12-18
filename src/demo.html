@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky studies</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:white;background:#172638;font:16px system-ui,sans-serif}
+main{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;padding:clamp(20px,5vw,72px);gap:24px}
+header,section,nav,footer,label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{font-weight:600;font-size:19px;letter-spacing:-.04em}
+header span{display:flex;align-items:center;gap:10px}
+button,select{cursor:pointer;color:inherit;font:inherit;background:transparent;border:0;border-radius:40px;padding:10px 15px}
+button:hover,select:hover{background:#ffffff20}
+button[aria-pressed=true]{background:white;color:#213247}
+header button{font-size:14px;background:#15213355;border:1px solid #fff5}
+article{margin:auto 0;text-shadow:0 2px 22px #09172c77}
+h1{font-weight:300;letter-spacing:-.06em;font-size:clamp(44px,7vw,112px);margin:8px 0;line-height:1.05;overflow-wrap:anywhere}
+small{font-size:12px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
+section{align-items:stretch;gap:16px}
+aside{border-radius:26px;border:1px solid #ffffff45;background:#11253c66;box-shadow:inset 0 1px #fff2,0 12px 40px #0001;padding:24px;display:grid;gap:20px}
+aside:first-child{min-width:30%}aside+aside{flex:1}
+select{width:100%;font-size:21px;padding:8px 0;border-radius:4px}
+option{color:#122337;background:white}
+nav{justify-content:flex-start;flex-wrap:wrap;font-size:14px}
+output{font-variant-numeric:tabular-nums}
+input{width:100%;accent-color:white;cursor:pointer}
+footer{font-size:13px;opacity:.85}svg{vertical-align:middle}
+@media(max-width:800px){section{flex-direction:column}aside{padding:16px;gap:10px}nav{justify-content:space-between;gap:2px}nav button{padding:9px 6px}select{font-size:18px}}
+</style>
+<main>
+<header><span><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="24" height="24" rx="8"/><path d="M14 2v24M2 14h24"/></svg><b></b></span><button id="lang">中文</button></header>
+<article><small id="count"></small><h1></h1></article>
+<section>
+<aside><label for="weather"><small id="condition"></small><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><path id="icon"/></svg></label><select id="weather"></select></aside>
+<aside><label for="hour"><small id="clock"></small><output></output></label><input type="range" min="0" max="24" step="0.01" id="hour"><nav></nav></aside>
+</section>
+<footer><span id="hint"></span><span id="renderer"></span></footer>
+</main>
+<script>/*LIB*/</script>
+<script>
+const {name:brand,createSky,labels,times,hourText,weatherIcon}=window['BRAND']
+const $=s=>document.querySelector(s),keys=Object.keys(labels),select=$('select'),slider=$('input')
+let locale='en',wx='heavyRain',hour=12
+const sky=createSky($('main'),{condition:wx,hour,refraction:true})
+document.querySelectorAll('aside').forEach(el=>sky.attachGlass(el))
+$('b').textContent=document.title=brand
+function paint(){
+ const zh=locale==='zh'
+ $('h1').textContent=labels[wx][locale]
+ $('#icon').setAttribute('d',weatherIcon(wx,hour<times.sunrise||hour>times.sunset))
+ $('#count').textContent=(zh?'场景 ':'Scene ')+String(keys.indexOf(wx)+1).padStart(2,'0')+' / 26'
+ $('output').textContent=hourText(hour)
+ slider.value=hour
+ document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',+b.value===hour))
+ sky.set({condition:wx,hour})
+ $('#renderer').textContent=sky.renderer==='webgl'?'WebGL':'Gradient'
+}
+function translate(){
+ const zh=locale==='zh'
+ document.documentElement.lang=locale
+ $('#lang').textContent=zh?'English':'中文'
+ $('#condition').textContent=zh?'天气':'Weather'
+ $('#clock').textContent=zh?'时间':'Time of day'
+ $('#hint').textContent=zh?'切换到雷暴，等几秒看闪电。':'Choose Thunderstorm and wait a few seconds for lightning.'
+ select.replaceChildren(...keys.map(k=>new Option(labels[k][locale],k)))
+ select.value=wx
+ $('nav').replaceChildren(...Object.entries(times).map(([key,h],i)=>{
+ const b=document.createElement('button')
+ b.value=h;b.textContent=zh?['日出','白天','日落','夜间'][i]:key[0].toUpperCase()+key.slice(1)
+ b.onclick=()=>{hour=h;paint()};return b
+ }))
+ paint()
+}
+select.onchange=()=>{wx=select.value;paint()}
+slider.oninput=()=>{hour=+slider.value;paint()}
+$('#lang').onclick=()=>{locale=locale==='en'?'zh':'en';translate()}
+translate()
+</script></html>

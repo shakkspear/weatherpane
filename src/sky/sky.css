@@ -1,0 +1,5 @@
+.wp-wall{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.wp-wall canvas{position:absolute;inset:0;width:100%;height:100%;filter:brightness(var(--wp-dim,1))}
+.wp-wall canvas.wp-glassy,.wp-wall canvas.wp-bolt,canvas.wp-wet.wp-bolt{filter:none;dynamic-range-limit:no-limit}
+.wp-wall::after{content:"";position:absolute;inset:0 0 auto;height:210px;background:linear-gradient(var(--wp-scrim,transparent) 42%,transparent)}
+canvas.wp-wet{position:absolute;inset:0;width:100%;height:100%;z-index:-1;border-radius:inherit;pointer-events:none}
