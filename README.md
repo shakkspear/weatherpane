@@ -12,6 +12,8 @@ A procedural sky for a browser container. Scrub through sunrise, watch snow coll
 
 ## Try it
 
+The demo opens in dark mode at 22:00 and randomly picks a thunderstorm or blizzard on each load. Set the initial weather with `w` and the time with `t` (sunrise, day, sunset, night). Try [a night storm](demo/index.html?w=storm&t=night) or [a daytime blizzard](demo/index.html?w=blizzard&t=day). The controls remain interactive.
+
 Open the downloaded demo/index.html directly or copy it to a static host. For an application, serve the repository over HTTP and put this snippet in an HTML file at its root.
 
 ~~~html

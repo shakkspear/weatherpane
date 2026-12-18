@@ -12,6 +12,8 @@
 
 ## 快速使用
 
+演示页默认使用深色模式，时间为 22:00，每次打开随机选择雷暴或暴雪。可用 `w` 指定初始天气，用 `t` 指定时段（sunrise、day、sunset、night），例如[夜间雷暴](demo/index.html?w=storm&t=night)或[白天暴雪](demo/index.html?w=blizzard&t=day)。打开后仍可手动切换。
+
 下载后直接打开 demo/index.html，也可将这一个文件放到静态服务器。接入网页时，用 HTTP 提供仓库目录，在根目录的 HTML 中加入以下示例。点击天空可切换到夜间雷暴。
 
 ~~~html

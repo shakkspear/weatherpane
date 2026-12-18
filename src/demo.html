@@ -2,6 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sky studies</title>
 <style>
+:root{color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;color:white;background:#172638;font:16px system-ui,sans-serif}
 main{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;padding:clamp(20px,5vw,72px);gap:24px}
@@ -19,7 +20,7 @@ section{align-items:stretch;gap:16px}
 aside{border-radius:26px;border:1px solid #ffffff45;background:#11253c66;box-shadow:inset 0 1px #fff2,0 12px 40px #0001;padding:24px;display:grid;gap:20px}
 aside:first-child{min-width:30%}aside+aside{flex:1}
 select{width:100%;font-size:21px;padding:8px 0;border-radius:4px}
-option{color:#122337;background:white}
+option{color:white;background:#172638}
 nav{justify-content:flex-start;flex-wrap:wrap;font-size:14px}
 output{font-variant-numeric:tabular-nums}
 input{appearance:none;width:100%;height:24px;margin:0;cursor:pointer;background:linear-gradient(to right,white var(--wp-progress),#c4ddf766 var(--wp-progress)) center/100% 5px no-repeat}
@@ -44,8 +45,12 @@ footer span{background:#20344b;color:#fff;padding:7px 13px;border-radius:16px}
 <script>
 const {name:brand,createSky,labels,times,hourText,weatherIcon}=window['BRAND']
 const $=s=>document.querySelector(s),keys=Object.keys(labels),select=$('select'),slider=$('input')
-let locale='en',wx='heavyRain',hour=12
-const sky=createSky($('main'),{condition:wx,hour,refraction:true})
+const params=new URLSearchParams(location.search)
+const weatherKey=params.get('w'),timeKey=params.get('t')
+let locale='en'
+let wx=keys.includes(weatherKey)?weatherKey:(Math.random()<.5?'storm':'blizzard')
+let hour=Object.hasOwn(times,timeKey)?times[timeKey]:times.night
+const sky=createSky($('main'),{condition:wx,hour,light:false,refraction:true})
 document.querySelectorAll('aside').forEach(el=>sky.attachGlass(el))
 $('b').textContent=document.title=brand
 function paint(){
