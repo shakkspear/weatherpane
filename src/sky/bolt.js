@@ -54,7 +54,12 @@ export async function makeBolt(canvas,lost){
   const adapter=await navigator.gpu?.requestAdapter({powerPreference:'low-power'});if(!adapter)return null;
   const device=await adapter.requestDevice(),ctx=canvas.getContext('webgpu');if(!ctx){device.destroy();return null;}
   try {
-  let dead=false;device.lost.then(()=>{if(!dead){dead=true;lost();}});
+  let dead=false;
+  device.addEventListener('uncapturederror',event=>{
+    event.preventDefault();
+    if(!dead)lost();
+  });
+  device.lost.then(()=>{if(!dead){dead=true;lost();}});
   const format='rgba16float';
   const setup=c=>c.configure({device,format,alphaMode:'premultiplied',toneMapping:{mode:'extended'}});setup(ctx);
   const module=device.createShaderModule({code:CODE});
@@ -68,7 +73,7 @@ export async function makeBolt(canvas,lost){
     device.createRenderPipelineAsync({layout:'auto',vertex:{module:last,entryPoint:'vs'},fragment:{module:last,entryPoint:'fs',targets:[{format}]}})]);
   const scene=new Float32Array(4+PANELS*8),uniform=device.createBuffer({size:scene.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
   const group=device.createBindGroup({layout,entries:[{binding:0,resource:{buffer:uniform}}]});
-  let store=null,room=0,sum=null;
+  let data=new Float32Array(0),store=null,room=0,sum=null;
   const windows=new Map();
   const view=ctx=>({ctx,from:device.createBuffer({size:16,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST}),group:null,of:null}),whole=view(ctx);
   const close=(el,v)=>{v.canvas.remove();v.ctx.unconfigure();v.from.destroy();windows.delete(el);};
@@ -82,15 +87,19 @@ export async function makeBolt(canvas,lost){
     const on=new Set();
     for(const r of panels)if(r.el?.isConnected){
       on.add(r.el);let v=windows.get(r.el);
-      if(!v){const c=document.createElement('canvas');c.className='wp-wet wp-bolt';c.setAttribute('aria-hidden','true');const x=c.getContext('webgpu');setup(x);windows.set(r.el,v={...view(x),canvas:c});}
+      if(!v){const c=document.createElement('canvas');c.className='wp-wet wp-bolt';c.setAttribute('aria-hidden','true');const x=c.getContext('webgpu');if(!x)throw Error('No panel context');setup(x);windows.set(r.el,v={...view(x),canvas:c});}
       if(v.canvas.parentNode!==r.el)r.el.append(v.canvas);
       const w=Math.max(1,Math.round(r.w*k)),h=Math.max(1,Math.round(r.h*k));if(v.canvas.width!==w||v.canvas.height!==h){v.canvas.width=w;v.canvas.height=h;}
       aim(v,r.x*k,r.y*k);
     }
     for(const [el,v] of windows)if(!on.has(el))close(el,v);
   }
-  function size(W,H,dpr){
-    const k=Math.min(dpr,Math.sqrt(PIXELS/(W*H))),w=Math.ceil(W*k),h=Math.ceil(H*k);
+  function size(W,H,dpr,panels){
+    const limit=device.limits.maxTextureDimension2D;
+    const scale=(w,h)=>Math.min(limit/w,limit/h,Math.sqrt(PIXELS/(w*h)));
+    let k=Math.min(dpr,scale(W,H));
+    for(const r of panels)if(r.el)k=Math.min(k,scale(r.w,r.h));
+    const w=Math.min(limit,Math.ceil(W*k)),h=Math.min(limit,Math.ceil(H*k));
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     if(sum?.width!==w||sum.height!==h){
       sum?.destroy();sum=device.createTexture({size:[w,h],format,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
@@ -100,22 +109,22 @@ export async function makeBolt(canvas,lost){
   // soft and sharp are flat lists of SEG numbers per piece: ax ay bx by, half widths, brightness open and behind glass, spread, reach.
   function draw(W,H,dpr,panels=[],soft=[],sharp=[]){
     if(dead)return;
-    frame(panels,size(W,H,dpr));aim(whole,0,0);
+    frame(panels,size(W,H,dpr,panels));aim(whole,0,0);
     const n=Math.min(PANELS,panels.length);scene.set([W,H,n,0]);
     for(let i=0;i<n;i++){const r=panels[i];scene.set([r.x+r.w/2,r.y+r.h/2,r.w/2,r.h/2],4+i*4);scene[4+PANELS*4+i*4]=Math.min(r.round,r.w/2,r.h/2);}
     device.queue.writeBuffer(uniform,0,scene);
-    const data=new Float32Array([...soft,...sharp]);
-    if(data.length>room){store?.destroy();room=data.length*2;store=device.createBuffer({size:room*4,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST});}
-    if(data.length)device.queue.writeBuffer(store,0,data);
+    const count=soft.length+sharp.length;
+    if(count>room){store?.destroy();room=count*2;data=new Float32Array(room);store=device.createBuffer({size:room*4,usage:GPUBufferUsage.VERTEX|GPUBufferUsage.COPY_DST});}
+    if(count){data.set(soft);data.set(sharp,soft.length);device.queue.writeBuffer(store,0,data,0,count);}
     const code=device.createCommandEncoder(),open=view=>code.beginRenderPass({colorAttachments:[{view,loadOp:'clear',storeOp:'store',clearValue:[0,0,0,0]}]});
-    if(data.length){
+    if(count){
       const pass=open(sum.createView());pass.setBindGroup(0,group);pass.setVertexBuffer(0,store);
       pass.setPipeline(glow);pass.draw(4,soft.length/SEG);
       pass.setPipeline(core);pass.draw(4,sharp.length/SEG,0,soft.length/SEG);pass.end();
     }
     for(const v of [whole,...windows.values()]){
       const pass=open(v.ctx.getCurrentTexture().createView());
-      if(data.length){pass.setPipeline(show);pass.setBindGroup(0,v.group);pass.draw(3);}
+      if(count){pass.setPipeline(show);pass.setBindGroup(0,v.group);pass.draw(3);}
       pass.end();
     }
     device.queue.submit([code.finish()]);

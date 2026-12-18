@@ -19,11 +19,13 @@
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/lifecycle.cjs"
+    "test": "node tests/lifecycle.cjs && node tests/react.cjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",
-    "playwright": "1.65.2"
+    "playwright": "1.65.2",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
   },
   "peerDependencies": {
     "react": ">=16.8"

@@ -45,3 +45,20 @@
 使用 Node 22，执行 `npm install` 安装开发依赖，`npm run build` 生成模块、类型声明和单文件演示。装好 Playwright Chromium 后运行 `npm test` 检查暂停和销毁。截图网格每行两种天气，按 labels 顺序排列，每组依次为日出、白天、日落、夜间。
 
 MIT © Zephyr Chen
+
+## 作为包接入
+
+安装后在打包项目中使用 `import {createSky} from 'weatherpane'`。TypeScript 支持 NodeNext 和 Bundler 模块解析。上方的演示和图片链接指向仓库文件。condition 和 time 只接受字符串键，传入 hour 时会忽略 time，不校验被覆盖的值。
+
+React 容器尽量保持稳定，**动态文字要放进子元素里**，让 React 单独更新文字，避免覆盖天空层。移除或替换宿主节点会释放旧渲染器。
+
+~~~jsx
+import {useRef} from 'react'
+import {useSky} from 'weatherpane/react'
+
+export function View({condition}) {
+  const host = useRef(null)
+  useSky(host, {condition})
+  return <section ref={host} style={{height:320}}><span>{condition}</span></section>
+}
+~~~

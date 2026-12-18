@@ -49,7 +49,7 @@ void main(){
  gl_FragColor=vec4(clamp(glass,0.,1.),1.)*cover;
 }`;
 
-export function makeGlass(host,{engine,panels,lamp={},onFail}){
+export function makeGlass(host,{engine,lamp={},onFail}){
   const canvas=document.createElement('canvas');canvas.className='wp-glassy';canvas.setAttribute('aria-hidden','true');
   const g=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!g)return null;
@@ -118,17 +118,13 @@ export function makeGlass(host,{engine,panels,lamp={},onFail}){
   function measure(){
     place=lamp.current?.at()||place;
     const plain=shade('--wp-glass');
-    panes=[...panels].flatMap(el=>{
-      const b=host.getBoundingClientRect(),a=el.getBoundingClientRect(),r={width:a.width,height:a.height,left:a.left-b.left,right:a.right-b.left,top:a.top-b.top,bottom:a.bottom-b.top};
-      if(r.width<2||r.bottom<0||r.top>H||r.right<0||r.left>W)return [];
-      return [{x:r.left,y:r.top,w:r.width,h:r.height,radius:Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)||0,r.height/2,r.width/2),
-        tint:plain}];
-    });
+    panes=engine.boxes.map(({x,y,w,h,round})=>({x,y,w,h,radius:Math.min(round,h/2,w/2),tint:plain}));
   }
+  let density=0;
   function size(){
     // On phones the wall is taller than the window while the browser bars show, and the sky is painted for the wall.
     W=Math.max(1,host.clientWidth);H=Math.max(1,host.clientHeight);
-    scale=Math.min(devicePixelRatio,2,Math.sqrt(3.2e6/(W*H)));
+    density=devicePixelRatio;scale=Math.min(devicePixelRatio,2,Math.sqrt(3.2e6/(W*H)));
     canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale);
     levels();look();measure();
   }
@@ -174,7 +170,7 @@ export function makeGlass(host,{engine,panels,lamp={},onFail}){
   function upload(layer,from){
     g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,layer==='sky'?sky:fx);
     if(from&&from.width>1)g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,from);
-    else if(layer==='sky')g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,Uint8Array.from([...shade('--wp-base').slice(0,3).map(v=>v*255),255]));
+
     dirty=true;
   }
   const on=(to,type,run)=>to.addEventListener(type,run,{signal:off.signal,passive:true});
@@ -183,12 +179,15 @@ export function makeGlass(host,{engine,panels,lamp={},onFail}){
   on(calm,'change',ask);
   on(canvas,'webglcontextlost',()=>onFail?.());
   const modes=new MutationObserver(()=>{look();ask();});modes.observe(root,{attributes:true,attributeFilter:['data-mode','style']});
-  const bounds=new ResizeObserver(()=>{size();ask()});bounds.observe(host);host.append(canvas);size();engine.tap(take);
+  const bounds=new ResizeObserver(()=>{size();ask()});try{
+    bounds.observe(host);host.append(canvas);size();engine.tap(take);
+  }catch(error){stop();throw error;}
+  function stop(){stopped=true;cancelAnimationFrame(frame);off.abort();bounds.disconnect();modes.disconnect();engine.tap(null);canvas.remove();g.getExtension('WEBGL_lose_context')?.loseContext();}
   return {
-    canvas,measure(){look();measure();ask();},
+    canvas,measure(){if(density!==devicePixelRatio)size();else{look();measure();}ask();},
     // dir 1 turns the panels into glass, -1 turns them back.
     run(dir,done){wave={dir,ms:dir>0?1500:950,done};begun=0;last=0;measure();ask();},
-    stop(){stopped=true;cancelAnimationFrame(frame);off.abort();bounds.disconnect();modes.disconnect();engine.tap(null);canvas.remove();g.getExtension('WEBGL_lose_context')?.loseContext();},
+    stop,
     get drawn(){return drawn;},get panes(){return panes.length;}
   };
 }

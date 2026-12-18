@@ -51,6 +51,30 @@ async function test(){
     })
     console.log(stats)
     assert.deepEqual(stats,{attached:1,paused:0,resumed:true,detached:0,frames:0,canvases:0,listeners:0,contexts:2,live:0})
+    const checks=await page.evaluate(()=>{
+      host.style.cssText=pane.style.cssText='position:static!important;isolation:auto!important;height:160px'
+      let thrown=false
+      try{lib.createSky(host,{refraction:true,onTone(){throw Error('test')}})}catch(e){thrown=e.message==='test'}
+      const rollback=!host.querySelector('canvas')&&host.style.position==='static'
+      let armed=false
+      const sky=lib.createSky(host,{condition:'rain',refraction:true,onTone(){
+        if(armed){armed=false;sky.set({hour:6})}
+      }})
+      const lazy=!host.querySelector('.wp-glassy')
+      sky.attachGlass(pane)
+      for(let i=0;i<5;i++){armed=true;sky.set({hour:12})}
+      const bad=[{time:['night']},{condition:['rain']}].every(v=>{
+        try{sky.set(v);return false}catch(e){return e instanceof RangeError}
+      })
+      sky.set({time:'ignored',hour:12})
+      sky.detachGlass(pane)
+      const released=!host.querySelector('.wp-glassy')
+      sky.stop()
+      const restored=[host,pane].every(el=>['position','isolation'].every(k=>el.style.getPropertyPriority(k)==='important'))
+      return {thrown,rollback,lazy,released,bad,restored}
+    })
+    console.log(checks)
+    assert.ok(Object.values(checks).every(Boolean))
     assert.deepEqual(errors,[])
   }finally{await browser.close()}
 }

@@ -1,19 +1,30 @@
 import {useEffect,useRef} from 'react'
 import {createSky} from './index.js'
 
-// Keep the same renderer when only weather or time changes.
+// A stable object ref can point to a different element on every commit.
 export function useSky(container,{condition='clear',time,hour,light,refraction,onTone}={}){
-  const instance=useRef(null)
-  const callback=useRef(onTone)
-  useEffect(()=>{callback.current=onTone},[onTone])
+  const instance=useRef(null),state=useRef(null),callback=useRef(onTone)
+  useEffect(()=>()=>{
+    instance.current?.stop()
+    state.current=instance.current=null
+  },[])
   useEffect(()=>{
-    if(!container.current)return
-    const sky=createSky(container.current,{condition,time,hour,light,refraction,onTone:t=>callback.current?.(t)})
-    instance.current=sky
-    return ()=>{sky.stop();instance.current=null}
-  },[container,light,refraction])
-  useEffect(()=>{
-    instance.current?.set({condition,time,hour:hour??(time===undefined?12:undefined)})
-  },[condition,time,hour])
+    callback.current=onTone
+    const host=container.current,old=state.current
+    const scene={condition,time,hour:hour??(time===undefined?12:undefined)}
+    let layer=old?.layer
+    if(!host||old?.host!==host||old.light!==light||old.refraction!==refraction){
+      instance.current?.stop()
+      state.current=instance.current=null
+      if(!host)return
+      instance.current=createSky(host,{...scene,light,refraction,onTone:t=>callback.current?.(t)})
+      layer=host.firstChild
+    }else{
+      // React may replace the entire textContent, including the independent sky layer.
+      if(old.layer.parentNode!==host)host.prepend(old.layer)
+      if(condition!==old.condition||time!==old.time||hour!==old.hour)instance.current.set(scene)
+    }
+    state.current={host,light,refraction,condition,time,hour,layer}
+  })
   return instance
 }

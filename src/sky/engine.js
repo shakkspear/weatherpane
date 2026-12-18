@@ -166,7 +166,7 @@ const layer=()=>{const c=document.createElement('canvas');c.setAttribute('aria-h
 
 // wall holds the two full-screen canvases. scene is {wx, solar, anim}: the family, a function giving the hour on the
 // reference day, and whether anything may move. onTone gets the painted sky as 24x15 RGBA after every explicit change.
-export function makeSky(wall,scene,onTone,panels){
+export function makeSky(wall,scene,onTone,panels,reconcile){
   // Canvases are created here because a context released by stop() can never be used again on the same element.
   const gc=layer(),fc=layer();wall.append(gc,fc);
   const cx=fc.getContext('2d'),calm=matchMedia('(prefers-reduced-motion: reduce)'),off=new AbortController();
@@ -275,14 +275,14 @@ export function makeSky(wall,scene,onTone,panels){
   const stars=Array.from({length:220},()=>[rand(),.02+rand()**1.4*.56,.50+rand()*.76]);
 
   // After each explicit change, read the painted sky once so the glass can take its colour.
-  let due=true;
+  let due=true,tonePixels;
   // With refraction enabled, the glass is drawn from these two layers. tap(layer, canvas) runs right after each repaint.
   let tap=null;
   const mini=document.createElement('canvas').getContext('2d',{willReadFrequently:true});mini.canvas.width=24;mini.canvas.height=15;
   function tone(){
     due=false;
-    if(render){mini.drawImage(gc,0,0,24,15);onTone(mini.getImageData(0,0,24,15).data);}
-    else onTone(Uint8ClampedArray.from({length:1440},(_,i)=>{const y=Math.floor(i/96)/14*2,k=Math.min(1,Math.floor(y)),c=i%4;return c===3?255:255*blend(p.colors[k][c],p.colors[k+1][c],y-k);}));
+    if(render){mini.drawImage(gc,0,0,24,15);tonePixels=mini.getImageData(0,0,24,15).data;}
+    else tonePixels=Uint8ClampedArray.from({length:1440},(_,i)=>{const y=Math.floor(i/96)/14*2,k=Math.min(1,Math.floor(y)),c=i%4;return c===3?255:255*blend(p.colors[k][c],p.colors[k+1][c],y-k);});
   }
   function sky(){
     if(render){wall.style.background="";render();}
@@ -291,8 +291,8 @@ export function makeSky(wall,scene,onTone,panels){
     tap?.('sky',render?gc:null);
   }
 
-  // Panels come and go with the page. Their boxes are read again only after a resize, a scroll or a change in the set.
-  let watched=[],solid=[],stale=true;
+  // Panels come and go with the page. Check positions periodically as layout can move without a resize.
+  let measured=0,watched=[],solid=[],stale=true;
   const sizes=new ResizeObserver(()=>queue());
   function sync(){
     for(const [el,q] of panes)if(el.isConnected&&q.c.parentNode!==el)el.append(q.c);
@@ -304,16 +304,16 @@ export function makeSky(wall,scene,onTone,panels){
     watched=next;queue();
   }
   function measure(){
-    stale=false;
+    stale=false;measured=performance.now();
+    const box=watched.length&&wall.getBoundingClientRect();
     const wet=wetOf(),next=[];
     for(const el of watched){
-      const box=wall.getBoundingClientRect(),rect=el.getBoundingClientRect(),r={width:rect.width,height:rect.height,left:rect.left-box.left,right:rect.right-box.left,top:rect.top-box.top,bottom:rect.bottom-box.top},seen=r.width>0&&r.height>0&&r.bottom>0&&r.top<H&&r.right>0&&r.left<W;
+      const rect=el.getBoundingClientRect(),r={width:rect.width,height:rect.height,left:rect.left-box.left,right:rect.right-box.left,top:rect.top-box.top,bottom:rect.bottom-box.top},seen=r.width>0&&r.height>0&&r.bottom>0&&r.top<H&&r.right>0&&r.left<W;
       if(seen)next.push({el,x:r.left,y:r.top,w:r.width,h:r.height,hit:true,round:parseFloat(getComputedStyle(el).borderTopLeftRadius)||0});
       pane(el,r,seen,wet);
     }
     for(const [el,q] of panes)if(!panels.has(el)||!el.isConnected)drop(el,q);
-    if(next.length!==solid.length||next.some((r,i)=>r.x!==solid[i].x||r.y!==solid[i].y||r.w!==solid[i].w))traces=[];
-    solid=next;
+    if(next.length!==solid.length||next.some((r,i)=>r.x!==solid[i].x||r.y!==solid[i].y||r.w!==solid[i].w||r.h!==solid[i].h||r.el!==solid[i].el||r.round!==solid[i].round)){traces=[];solid=next;}
     if(wet)dryBy=0;else if(panes.size&&!dryBy)dryBy=performance.now()+44000;
   }
 
@@ -401,9 +401,13 @@ export function makeSky(wall,scene,onTone,panels){
     },error=>{console.warn('HDR lightning fallback',error);fail();});
   }
   function lower(){hot?.stop();hotLayer?.remove();hot=hotLayer=framed=null;lit=false;}
+  function drawBolt(...args){
+    try{hot.draw(...args);}catch{refused=true;lower();}
+  }
+  const glowSegments=[],coreSegments=[];
   function blaze(t,thick,glass){
     // Numbers are sRGB-encoded with 1 as paper white; 3.4 is past any headroom, so the channel shows at the display's peak.
-    const power=t<.1?.55:(1-ramp(t,.27,.9))**1.4,soft=[],sharp=[];
+    const power=t<.1?.55:(1-ramp(t,.27,.9))**1.4,soft=glowSegments,sharp=coreSegments;soft.length=sharp.length=0;
     for(const arm of strike.arms){
       const reach=ramp(t,arm.from,arm.to),left=1-ramp(t,arm.fade*.6,arm.fade);if(!reach||!left)continue;
       const {pts,w}=arm,last=pts.length-1,n=Math.max(1,Math.ceil(last*reach)),on=power*(w<1?left:Math.min(1,left*2));
@@ -411,7 +415,7 @@ export function makeSky(wall,scene,onTone,panels){
       for(let i=0;i<n;i++){add(sharp,i,i+1,3.4*on,0,1,half(i)+2);add(soft,i,i+1,.85*on*w**.5,1.75*on*w**.5,1.5+1.7*w,20+56*w);}
       for(let i=0;i<n;i+=8)add(soft,i,Math.min(n,i+8),.3*on*w,.3*on*w,26*w+6,60+260*w);
     }
-    hot.draw(W,H,dpr,tap?glass.map(r=>({...r,el:null})):glass,soft,sharp);lit=true;
+    drawBolt(W,H,dpr,tap?glass.map(r=>({...r,el:null})):glass,soft,sharp);lit=true;
   }
   function thunder(){
     if(!hotLayer&&!refused&&live())raise();
@@ -423,7 +427,7 @@ export function makeSky(wall,scene,onTone,panels){
     }
     if(!strike){
       // Panel windows are put up ahead of the bolt, and wiped after it.
-      if(hot&&(lit||framed!==solid)){lit=false;framed=solid;hot.draw(W,H,dpr,tap?[]:solid);}
+      if(hot&&(lit||framed!==solid)){lit=false;framed=solid;drawBolt(W,H,dpr,tap?[]:solid);}
       return;
     }
     const t=time-strike.at,flash=t<.1?.09*t/.1:1-ramp(t,.27,.9),thick=t<.1?.42:blend(.3,1,(1-ramp(t,.2,.9))**1.2),glass=solid.filter(r=>r.round!=null);
@@ -686,7 +690,9 @@ export function makeSky(wall,scene,onTone,panels){
   const pace=()=>tap?2:1;
   function frame(t){
     const begin=performance.now(),gap=last?t-last:0;frameId=0;last=t;
-    if(stale&&busy()){measure();if(!live()){fx(0);wetGlass(0);}}
+    if(stopped||document.hidden)return;
+    if(dpr!==devicePixelRatio){size();return;}
+    if(stale||(watched.length&&t-measured>=100)){measure();if(!live()){fx(0);wetGlass(0);}}
     if(!live())return;
     if(probe){
       if(gap)probe.push(gap);
@@ -716,15 +722,19 @@ export function makeSky(wall,scene,onTone,panels){
   function halt(){cancelAnimationFrame(frameId);clearTimeout(timer);frameId=timer=last=0;}
   function queue(){
     stale=true;
+    if(!live()&&!stopped&&!document.hidden){measure();return;}
     if(live()&&!frameId&&!document.hidden&&busy()){clearTimeout(timer);timer=0;frameId=requestAnimationFrame(frame);}
   }
-  function refresh(){
-    halt();if(document.hidden)return;
-    due=true;p=sample(scene.wx,scene.solar());
-    if(busy())measure();
+  function refresh(notify=true){
+    // Notify last so a nested update cancels the already scheduled frame.
+    halt();if(stopped||document.hidden)return;
+    due=notify;p=sample(scene.wx,scene.solar());
+    measure();
     if(!live()){strike=rumble=null;lower();for(const [el,q] of panes)drop(el,q);}
-    sky();if(render){fx(0);wetGlass(0);}else cx.clearRect(0,0,fc.width,fc.height);
+    sky();
+    if(render){fx(0);wetGlass(0);}else cx.clearRect(0,0,fc.width,fc.height);
     if(live()){prevFx=nextFx=nextSky=performance.now();next();}
+    if(notify)onTone(tonePixels);
   }
   function update(changes){
     Object.assign(scene,changes);
@@ -736,23 +746,33 @@ export function makeSky(wall,scene,onTone,panels){
     if(W!==Math.max(1,wall.clientWidth)||H!==height()||dpr!==devicePixelRatio)size();else queue();
   }
 
-  scene={...scene};sync();size();
-  const bounds=new ResizeObserver(resized);bounds.observe(wall);
-  const on=(to,type,run,options)=>to.addEventListener(type,run,{signal:off.signal,...options});
-  on(window,'resize',resized);on(window,'scroll',queue,{passive:true,capture:true});
-  on(document,'visibilitychange',refresh);on(calm,'change',refresh);
-  on(gc,'webglcontextlost',e=>{e.preventDefault();render=null;gc.hidden=true;refresh();});
-  on(gc,'webglcontextrestored',()=>{render=init();gc.hidden=!render;refresh();});
-  return {
-    update, sync(){sync();measure();refresh();},
-    // Pass null to stop.
-    tap(fn){tap=fn;framed=null;if(fn){refresh();}},
-    stop(){
-      stopped=true;halt();lower();off.abort();sizes.disconnect();bounds.disconnect();watched=[];solid=[];tap=null;
+  let bounds;
+  function stop(){
+      stopped=true;halt();lower();off.abort();sizes.disconnect();bounds?.disconnect();watched=[];solid=[];tap=null;
       for(const [el,q] of panes)drop(el,q);
       if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext();
       gc.width=gc.height=1;gc.remove();fc.remove();wall.style.background='';
-    },
+  }
+  try{
+    scene={...scene};sync();size();
+    bounds=new ResizeObserver(resized);
+    try{bounds.observe(wall,{box:'device-pixel-content-box'});}catch{bounds.observe(wall);}
+    const on=(to,type,run,options)=>to.addEventListener(type,run,{signal:off.signal,...options});
+    function watchDensity(){
+      const media=matchMedia('(resolution: '+devicePixelRatio+'dppx)');
+      on(media,'change',()=>{watchDensity();resized();},{once:true});
+    }
+    watchDensity();
+    on(window,'resize',resized);on(window,'scroll',queue,{passive:true,capture:true});
+    on(document,'visibilitychange',refresh);on(calm,'change',refresh);
+    on(gc,'webglcontextlost',e=>{e.preventDefault();render=null;gc.hidden=true;reconcile();refresh();});
+    on(gc,'webglcontextrestored',()=>{render=init();gc.hidden=!render;reconcile();refresh();});
+  }catch(error){stop();throw error;}
+  return {
+    update, sync(){sync();refresh(false);},get boxes(){return solid;},
+    // Pass null to stop.
+    tap(fn){tap=fn;framed=null;},
+    stop,
     get ok(){return !!render;},get quality(){return quality;},get brisk(){return brisk;},get beat(){return beat;},get busy(){return busy();},get hdr(){return !!hot;}
   };
 }

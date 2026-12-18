@@ -45,3 +45,20 @@ Open the downloaded demo/index.html directly or copy it to a static host. For an
 Use Node 22 and install development dependencies with `npm install`. Run `npm run build` for the module, declarations and self-contained demo. With Playwright Chromium installed, `npm test` checks lifecycle and cleanup. The screenshot grid pairs two conditions per row in label order, each from sunrise to night.
 
 MIT © Zephyr Chen
+
+## Package integration
+
+With the package installed, use `import {createSky} from 'weatherpane'` in a bundler. TypeScript supports NodeNext and Bundler resolution. The demo and image links above refer to repository files. A supplied hour overrides time, so time is only validated when hour is omitted. Use string keys for condition and time.
+
+For React, keep the container stable and wrap dynamic text in a child element so React can update it independently of the sky. Removing or replacing the host releases its renderer.
+
+~~~jsx
+import {useRef} from 'react'
+import {useSky} from 'weatherpane/react'
+
+export function View({condition}) {
+  const host = useRef(null)
+  useSky(host, {condition})
+  return <section ref={host} style={{height:320}}><span>{condition}</span></section>
+}
+~~~

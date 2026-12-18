@@ -22,8 +22,12 @@ select{width:100%;font-size:21px;padding:8px 0;border-radius:4px}
 option{color:#122337;background:white}
 nav{justify-content:flex-start;flex-wrap:wrap;font-size:14px}
 output{font-variant-numeric:tabular-nums}
-input{width:100%;accent-color:white;cursor:pointer}
-footer{font-size:13px;opacity:.85}svg{vertical-align:middle}
+input{appearance:none;width:100%;height:24px;margin:0;cursor:pointer;background:linear-gradient(to right,white var(--wp-progress),#c4ddf766 var(--wp-progress)) center/100% 5px no-repeat}
+input::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:white;box-shadow:0 1px 5px #10223866}
+input::-moz-range-thumb{width:17px;height:17px;border:none;border-radius:50%;background:white}
+footer{font-size:16px;line-height:1.35;flex-wrap:wrap}
+footer span{background:#20344b;color:#fff;padding:7px 13px;border-radius:16px}
+#renderer{margin-left:auto}svg{vertical-align:middle}
 @media(max-width:800px){section{flex-direction:column}aside{padding:16px;gap:10px}nav{justify-content:space-between;gap:2px}nav button{padding:9px 6px}select{font-size:18px}}
 </style>
 <main>
@@ -50,9 +54,16 @@ function paint(){
  $('#count').textContent=(zh?'场景 ':'Scene ')+String(keys.indexOf(wx)+1).padStart(2,'0')+' / 26'
  $('output').textContent=hourText(hour)
  slider.value=hour
+ slider.style.setProperty('--wp-progress',hour/24*100+'%')
+ $('#hint').hidden=wx!=='storm'
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',+b.value===hour))
  sky.set({condition:wx,hour})
- $('#renderer').textContent=sky.renderer==='webgl'?'WebGL':'Gradient'
+ statusLabel()
+}
+function statusLabel(){
+ const zh=locale==='zh'
+ const text=sky.renderer==='gradient'?(zh?'渐变':'Gradient'):sky.hdr?(zh?'WebGL · WebGPU HDR 闪电':'WebGL · WebGPU HDR lightning'):'WebGL'
+ if($('#renderer').textContent!==text)$('#renderer').textContent=text
 }
 function translate(){
  const zh=locale==='zh'
@@ -60,7 +71,7 @@ function translate(){
  $('#lang').textContent=zh?'English':'中文'
  $('#condition').textContent=zh?'天气':'Weather'
  $('#clock').textContent=zh?'时间':'Time of day'
- $('#hint').textContent=zh?'切换到雷暴，等几秒看闪电。':'Choose Thunderstorm and wait a few seconds for lightning.'
+ $('#hint').textContent=zh?'等几秒看闪电。':'Wait a few seconds for lightning.'
  select.replaceChildren(...keys.map(k=>new Option(labels[k][locale],k)))
  select.value=wx
  $('nav').replaceChildren(...Object.entries(times).map(([key,h],i)=>{
@@ -74,4 +85,6 @@ select.onchange=()=>{wx=select.value;paint()}
 slider.oninput=()=>{hour=+slider.value;paint()}
 $('#lang').onclick=()=>{locale=locale==='en'?'zh':'en';translate()}
 translate()
+// Adapter negotiation and device loss can change the path asynchronously.
+setInterval(statusLabel,300)
 </script></html>
