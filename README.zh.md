@@ -1,6 +1,6 @@
 # weatherpane
 
-[English](README.md) · [独立演示](demo/index.html) · [104 格截图](docs/grid.png)
+[English](README.md) · [独立演示](https://shakkspear.github.io/weatherpane/) · [104 格截图](docs/grid.png)
 
 在网页容器里画出天空。拖动时间可以看日落，给自己的卡片挂上玻璃效果就能看雨珠滑落。核心零运行时依赖，不请求网络，也不接入实时天气。
 
@@ -12,7 +12,7 @@
 
 ## 快速使用
 
-演示页默认使用深色模式，时间为 22:00，每次打开随机选择雷暴或暴雪。可用 `w` 指定初始天气，用 `t` 指定时段（sunrise、day、sunset、night），例如[夜间雷暴](demo/index.html?w=storm&t=night)或[白天暴雪](demo/index.html?w=blizzard&t=day)。打开后仍可手动切换。
+演示页默认使用深色模式，时间为 22:00，每次打开随机选择雷暴或暴雪。可用 `w` 指定初始天气，用 `t` 指定时段（sunrise、day、sunset、night），例如[夜间雷暴](https://shakkspear.github.io/weatherpane/?w=storm&t=night)或[白天暴雪](https://shakkspear.github.io/weatherpane/?w=blizzard&t=day)。打开后仍可手动切换。
 
 下载后直接打开 demo/index.html，也可将这一个文件放到静态服务器。接入网页时，用 HTTP 提供仓库目录，在根目录的 HTML 中加入以下示例。点击天空可切换到夜间雷暴。
 
@@ -51,7 +51,7 @@ MIT © Zephyr Chen
 
 ## 作为包接入
 
-安装后在打包项目中使用 `import {createSky} from 'weatherpane'`。TypeScript 支持 NodeNext 和 Bundler 模块解析。上方的演示和图片链接指向仓库文件。condition 和 time 只接受字符串键，传入 hour 时会忽略 time，不校验被覆盖的值。
+安装后在打包项目中使用 `import {createSky} from 'weatherpane'`。TypeScript 支持 NodeNext 和 Bundler 模块解析。上方图片存放在仓库中。condition 和 time 只接受字符串键，传入 hour 时会忽略 time，不校验被覆盖的值。
 
 React 容器尽量保持稳定，**动态文字要放进子元素里**，让 React 单独更新文字，避免覆盖天空层。移除或替换宿主节点会释放旧渲染器。
 
