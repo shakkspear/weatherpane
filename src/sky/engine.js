@@ -728,7 +728,12 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   function halt(){cancelAnimationFrame(frameId);clearTimeout(timer);frameId=timer=last=0;}
   function queue(){
     stale=true;
-    if(!live()&&!stopped&&!document.hidden){measure();return;}
+    if(!live()&&!stopped&&!document.hidden){
+      const before=solid;measure();
+      // With reduced motion no animation frame will pick up a changed mask.
+      if(render&&solid!==before)fx(0);
+      return;
+    }
     if(live()&&!frameId&&!document.hidden&&busy()){clearTimeout(timer);timer=0;frameId=requestAnimationFrame(frame);}
   }
   function refresh(notify=true){
