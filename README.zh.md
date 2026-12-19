@@ -1,14 +1,16 @@
-# weatherpane
+[![weatherpane · 26 种天气，4 个时段](docs/skies-zh.png)](https://shakkspear.github.io/weatherpane/)
 
-[English](README.md) · [独立演示](https://shakkspear.github.io/weatherpane/) · [104 格截图](docs/grid.png)
+**[▶ 打开在线演示](https://shakkspear.github.io/weatherpane/)** · [English](README.md) · [104 格截图](docs/grid.png)
 
 在网页容器里画出天空。拖动时间可以看日落，给自己的卡片挂上玻璃效果就能看雨珠滑落。核心零运行时依赖，不请求网络，也不接入实时天气。
 
 | 玻璃雨珠 | 雷暴（含闪光） |
 | --- | --- |
-| ![水珠](docs/rain.gif) | ![闪电](docs/storm.gif) |
+| ![水珠](docs/rain.gif) | [![闪电](docs/storm.gif)](https://github.com/shakkspear/weatherpane/releases/download/v0.1.0/storm-wide-60.mp4) |
 | 降雪 | 日落 |
 | ![雪](docs/snow.gif) | ![日落](docs/partly.gif) |
+
+[下载雷暴视频（MP4，1080p，60 fps）](https://github.com/shakkspear/weatherpane/releases/download/v0.1.0/storm-wide-60.mp4)
 
 ## 快速使用
 

@@ -1,14 +1,16 @@
-# weatherpane
+[![weatherpane · 26 weather conditions, 4 times of day](docs/skies-en.png)](https://shakkspear.github.io/weatherpane/)
 
-[中文](README.zh.md) · [Standalone demo](https://shakkspear.github.io/weatherpane/) · [104 skies](docs/grid.png)
+**[▶ Try the live demo](https://shakkspear.github.io/weatherpane/)** · [中文](README.zh.md) · [104 skies](docs/grid.png)
 
 A procedural sky for a browser container. Scrub through sunrise, watch snow collect on a panel, or let raindrops slide over your own UI. The core runs without runtime dependencies or network requests.
 
 | Rain on glass | Thunderstorm (flashing light) |
 | --- | --- |
-| ![Water beads](docs/rain.gif) | ![Lightning](docs/storm.gif) |
+| ![Water beads](docs/rain.gif) | [![Lightning](docs/storm.gif)](https://github.com/shakkspear/weatherpane/releases/download/v0.1.0/storm-wide-60.mp4) |
 | Snow | Sunset |
 | ![Snow](docs/snow.gif) | ![Sunset](docs/partly.gif) |
+
+[Download the thunderstorm video (MP4, 1080p, 60 fps)](https://github.com/shakkspear/weatherpane/releases/download/v0.1.0/storm-wide-60.mp4)
 
 ## Try it
 
