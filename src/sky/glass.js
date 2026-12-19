@@ -1,3 +1,4 @@
+import {releaseWebGL} from './engine';
 // The panels of a scene, drawn as real glass over the painted sky: it bends the sky at its edge, catches light on
 // its rim, and all of them together drift between clear and frosted. One canvas, one quad per panel, so nothing is blurred per frame: the
 // soft copy of the sky is made only when the sky itself was repainted, and each panel mixes the two.
@@ -49,11 +50,12 @@ void main(){
  gl_FragColor=vec4(clamp(glass,0.,1.),1.)*cover;
 }`;
 
-export function makeGlass(host,{engine,lamp={},onFail}){
-  const canvas=document.createElement('canvas');canvas.className='wp-glassy';canvas.setAttribute('aria-hidden','true');
+export function makeGlass(host,{engine,lamp={},onRestore,canvas=document.createElement('canvas')}){
+  canvas.className='wp-glassy';canvas.setAttribute('aria-hidden','true');
   const g=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true,powerPreference:'low-power'});
   if(!g)return null;
-  const calm=matchMedia('(prefers-reduced-motion: reduce)'),off=new AbortController(),root=host;
+  const calm=matchMedia('(prefers-reduced-motion: reduce)'),root=host;
+  let off=new AbortController();
   function program(src){
     const pr=g.createProgram();
     for(const [type,text] of [[g.VERTEX_SHADER,VERT],[g.FRAGMENT_SHADER,src]]){
@@ -177,14 +179,22 @@ export function makeGlass(host,{engine,lamp={},onFail}){
   on(window,'resize',()=>{if(W===Math.max(1,host.clientWidth)&&H===(Math.max(1,host.clientHeight)))measure();else size();ask();});window.addEventListener('scroll',()=>{measure();ask();},{signal:off.signal,capture:true,passive:true});
   on(document,'visibilitychange',()=>{cancelAnimationFrame(frame);frame=last=0;ask();});
   on(calm,'change',ask);
-  on(canvas,'webglcontextlost',()=>onFail?.());
+  canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();
+    // Use the ordinary particle mask until the browser restores this canvas.
+    suspend();
+    off=new AbortController();
+    canvas.addEventListener('webglcontextrestored',()=>{off.abort();onRestore(canvas);},{once:true,signal:off.signal});
+    engine.sync();
+  },{signal:off.signal});
   const modes=new MutationObserver(()=>{look();ask();});modes.observe(root,{attributes:true,attributeFilter:['data-mode','style']});
   const bounds=new ResizeObserver(()=>{size();ask()});try{
     bounds.observe(host);host.append(canvas);size();engine.tap(take);
   }catch(error){stop();throw error;}
-  function stop(){stopped=true;cancelAnimationFrame(frame);off.abort();bounds.disconnect();modes.disconnect();engine.tap(null);canvas.remove();g.getExtension('WEBGL_lose_context')?.loseContext();}
+  function suspend(){stopped=true;cancelAnimationFrame(frame);off.abort();bounds.disconnect();modes.disconnect();engine.tap(null);canvas.remove();}
+  function stop(){suspend();releaseWebGL(g);}
   return {
-    canvas,measure(){if(density!==devicePixelRatio)size();else{look();measure();}ask();},
+    canvas,measure(){if(stopped)return;if(density!==devicePixelRatio)size();else{look();measure();}ask();},
     // dir 1 turns the panels into glass, -1 turns them back.
     run(dir,done){wave={dir,ms:dir>0?1500:950,done};begun=0;last=0;measure();ask();},
     stop,

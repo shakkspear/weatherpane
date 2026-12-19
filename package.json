@@ -19,7 +19,7 @@
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/lifecycle.cjs && node tests/react.cjs"
+    "test": "node tests/lifecycle.cjs && node tests/react.cjs && node tests/rendering.cjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

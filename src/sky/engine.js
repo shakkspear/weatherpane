@@ -164,6 +164,15 @@ function sample(wx,h){
 }
 const layer=()=>{const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');return c;};
 
+// A detached canvas can still receive a pending restoration. Keep only its
+// context, never the scene, until the browser delivers that one event.
+export function releaseWebGL(gl){
+  if(!gl)return;
+  const release=()=>gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if(gl.isContextLost())gl.canvas.addEventListener('webglcontextrestored',release,{once:true});
+  else release();
+}
+
 // wall holds the two full-screen canvases. scene is {wx, solar, anim}: the family, a function giving the hour on the
 // reference day, and whether anything may move. onTone gets the painted sky as 24x15 RGBA after every explicit change.
 export function makeSky(wall,scene,onTone,panels,reconcile){
@@ -295,12 +304,18 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   let measured=0,watched=[],solid=[],stale=true;
   const sizes=new ResizeObserver(()=>queue());
   function sync(){
-    for(const [el,q] of panes)if(el.isConnected&&q.c.parentNode!==el)el.append(q.c);
+    for(const [el,q] of panes)if(panels.has(el)&&el.isConnected&&q.c.parentNode!==el)el.append(q.c);
     const next=[...panels];
     if(next.length===watched.length&&next.every((el,i)=>el===watched[i]))return;
     const old=new Set(watched);
     for(const el of next)if(!old.delete(el))sizes.observe(el);
-    for(const el of old)sizes.unobserve(el);
+    // A hidden tab won't measure or draw again until it becomes visible.
+    for(const el of old){
+      sizes.unobserve(el);
+      const q=panes.get(el);if(q)drop(el,q);
+      hot?.detach(el);
+    }
+    if(old.size){solid=solid.filter(r=>!old.has(r.el));traces=[];cut=framed=null;}
     watched=next;queue();
   }
   function measure(){
@@ -320,6 +335,8 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   function reset(){
     const count=Math.min(BUDGET.maxParticles,Math.ceil(p.particles.countPerMP*W*H/1e6));
     drops=Array.from({length:count},(_,i)=>({x:rand()*W,y:rand()*H,z:.48+rand()*.83,i}));
+    // Lightning also depends on the wall bounds, even when no panel moved.
+    cut=framed=null;
     traces=[];strike=rumble=null;nextStrike=time+1.8;
   }
   function hit(r,x,kind){
@@ -492,7 +509,7 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
       }
     }
     if(drops.length&&!tap)for(const r of solid)cx.clearRect(r.x,r.y,r.w,r.h);
-    if(p.flashIntervalS)thunder();else if(hotLayer)lower();
+    if(p.flashIntervalS)thunder();
     if(traces.length)marks(dt);
     tap?.('fx',fc);
   }
@@ -722,15 +739,24 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   function halt(){cancelAnimationFrame(frameId);clearTimeout(timer);frameId=timer=last=0;}
   function queue(){
     stale=true;
-    if(!live()&&!stopped&&!document.hidden){measure();return;}
+    if(!live()&&!stopped&&!document.hidden){
+      const before=solid;measure();
+      // With reduced motion no animation frame will pick up a changed mask.
+      if(render&&solid!==before)fx(0);
+      return;
+    }
     if(live()&&!frameId&&!document.hidden&&busy()){clearTimeout(timer);timer=0;frameId=requestAnimationFrame(frame);}
   }
   function refresh(notify=true){
     // Notify last so a nested update cancels the already scheduled frame.
-    halt();if(stopped||document.hidden)return;
+    halt();if(stopped)return;
+    if(!live()){strike=rumble=null;lower();for(const [el,q] of panes)drop(el,q);}
+    else if(hotLayer&&!p.flashIntervalS)lower();
+    if(document.hidden)return;
+    // A static sky has no animation frame to catch a delayed density change.
+    if(dpr!==devicePixelRatio){dpr=devicePixelRatio;fit();framed=null;}
     due=notify;p=sample(scene.wx,scene.solar());
     measure();
-    if(!live()){strike=rumble=null;lower();for(const [el,q] of panes)drop(el,q);}
     sky();
     if(render){fx(0);wetGlass(0);}else cx.clearRect(0,0,fc.width,fc.height);
     if(live()){prevFx=nextFx=nextSky=performance.now();next();}
@@ -750,7 +776,7 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   function stop(){
       stopped=true;halt();lower();off.abort();sizes.disconnect();bounds?.disconnect();watched=[];solid=[];tap=null;
       for(const [el,q] of panes)drop(el,q);
-      if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext();
+      releaseWebGL(gl);
       gc.width=gc.height=1;gc.remove();fc.remove();wall.style.background='';
   }
   try{
