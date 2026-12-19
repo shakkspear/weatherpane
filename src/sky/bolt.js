@@ -129,6 +129,7 @@ export async function makeBolt(canvas,lost){
     }
     device.queue.submit([code.finish()]);
   }
-  return {draw,stop(){dead=true;for(const [el,v] of windows)close(el,v);ctx.unconfigure();device.destroy();}};
+  function detach(el){const v=windows.get(el);if(v)close(el,v);}
+  return {draw,detach,stop(){dead=true;for(const [el,v] of windows)close(el,v);ctx.unconfigure();device.destroy();}};
   } catch(error){ctx.unconfigure();device.destroy();throw error;}
 }

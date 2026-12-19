@@ -39,6 +39,8 @@ async function test(){
       document.dispatchEvent(new Event('visibilitychange'))
       await new Promise(r=>setTimeout(r,80))
       const paused=frames.size
+      sky.detachGlass(pane)
+      const hiddenDetached=pane.childElementCount
       hidden=false;document.dispatchEvent(new Event('visibilitychange'))
       const resumed=frames.size>0
       sky.detachGlass(pane)
@@ -46,11 +48,12 @@ async function test(){
       sky.set({time:'night',condition:'snow'})
       sky.stop();sky.stop()
       await new Promise(r=>setTimeout(r,80))
-      return {attached,paused,resumed,detached,frames:frames.size,canvases:document.querySelectorAll('canvas').length,
+      return {attached,paused,hiddenDetached,resumed,detached,frames:frames.size,canvases:document.querySelectorAll('canvas').length,
         listeners:events.filter(s=>!s?.aborted).length,contexts:contexts.size,live:[...contexts].filter(c=>!c.isContextLost()).length}
     })
     console.log(stats)
-    assert.deepEqual(stats,{attached:1,paused:0,resumed:true,detached:0,frames:0,canvases:0,listeners:0,contexts:2,live:0})
+    assert.equal(stats.hiddenDetached,0,'detachGlass releases the panel while hidden')
+    assert.deepEqual(stats,{attached:1,paused:0,hiddenDetached:0,resumed:true,detached:0,frames:0,canvases:0,listeners:0,contexts:2,live:0})
     const checks=await page.evaluate(()=>{
       host.style.cssText=pane.style.cssText='position:static!important;isolation:auto!important;height:160px'
       let thrown=false

@@ -295,12 +295,18 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   let measured=0,watched=[],solid=[],stale=true;
   const sizes=new ResizeObserver(()=>queue());
   function sync(){
-    for(const [el,q] of panes)if(el.isConnected&&q.c.parentNode!==el)el.append(q.c);
+    for(const [el,q] of panes)if(panels.has(el)&&el.isConnected&&q.c.parentNode!==el)el.append(q.c);
     const next=[...panels];
     if(next.length===watched.length&&next.every((el,i)=>el===watched[i]))return;
     const old=new Set(watched);
     for(const el of next)if(!old.delete(el))sizes.observe(el);
-    for(const el of old)sizes.unobserve(el);
+    // A hidden tab won't measure or draw again until it becomes visible.
+    for(const el of old){
+      sizes.unobserve(el);
+      const q=panes.get(el);if(q)drop(el,q);
+      hot?.detach(el);
+    }
+    if(old.size){solid=solid.filter(r=>!old.has(r.el));traces=[];cut=framed=null;}
     watched=next;queue();
   }
   function measure(){
@@ -492,7 +498,7 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
       }
     }
     if(drops.length&&!tap)for(const r of solid)cx.clearRect(r.x,r.y,r.w,r.h);
-    if(p.flashIntervalS)thunder();else if(hotLayer)lower();
+    if(p.flashIntervalS)thunder();
     if(traces.length)marks(dt);
     tap?.('fx',fc);
   }
@@ -727,10 +733,12 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   }
   function refresh(notify=true){
     // Notify last so a nested update cancels the already scheduled frame.
-    halt();if(stopped||document.hidden)return;
+    halt();if(stopped)return;
+    if(!live()){strike=rumble=null;lower();for(const [el,q] of panes)drop(el,q);}
+    else if(hotLayer&&!p.flashIntervalS)lower();
+    if(document.hidden)return;
     due=notify;p=sample(scene.wx,scene.solar());
     measure();
-    if(!live()){strike=rumble=null;lower();for(const [el,q] of panes)drop(el,q);}
     sky();
     if(render){fx(0);wetGlass(0);}else cx.clearRect(0,0,fc.width,fc.height);
     if(live()){prevFx=nextFx=nextSky=performance.now();next();}
