@@ -46,6 +46,45 @@ async function test(){
         assert.deepEqual(result,[[30,30,240,100],[30,30,320,200],true])
       },{reducedMotion:'reduce'})
     }
+    for(const layer of ['sky','glass']){
+      await check('WebGL context recovery: '+layer,async page=>{
+        const result=await page.evaluate(async layer=>{
+          const sky=lib.createSky(host,{condition:'rain',refraction:true})
+          sky.attachGlass(pane)
+          const canvas=host.querySelector(layer==='sky'?'.wp-wall canvas':'.wp-glassy')
+          const ext=canvas.getContext('webgl').getExtension('WEBGL_lose_context')
+          const event=type=>new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(Error(type+' timed out')),3000)
+            canvas.addEventListener(type,e=>{clearTimeout(timer);resolve(e)},{once:true})
+          })
+          const lost=event('webglcontextlost')
+          ext.loseContext()
+          if(!(await lost).defaultPrevented)throw Error('Restoration disabled for '+layer)
+          const fallback=[sky.renderer,!!host.querySelector('.wp-glassy')]
+          await new Promise(r=>setTimeout(r,80))
+          const restored=event('webglcontextrestored')
+          ext.restoreContext()
+          await restored
+          await new Promise(requestAnimationFrame)
+          const active=[sky.renderer,host.querySelectorAll('.wp-glassy').length,!!pane.querySelector('.wp-wet')]
+          // A restoration may arrive after the view (or just the panel) went away.
+          const gl=canvas.getContext('webgl'),retry=gl.getExtension('WEBGL_lose_context')
+          const again=event('webglcontextlost')
+          retry.loseContext()
+          await again
+          if(layer==='sky')sky.stop();else sky.detachGlass(pane)
+          await new Promise(r=>setTimeout(r,80))
+          const late=event('webglcontextrestored')
+          retry.restoreContext()
+          await late
+          await new Promise(requestAnimationFrame)
+          const disposed=gl.isContextLost()&&!host.querySelector('.wp-glassy')
+          sky.stop()
+          return [fallback,active,disposed,host.querySelectorAll('canvas').length]
+        },layer)
+        assert.deepEqual(result,[[layer==='sky'?'gradient':'webgl',false],['webgl',1,true],true,0])
+      })
+    }
   }finally{await browser.close()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

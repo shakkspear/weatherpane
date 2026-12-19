@@ -164,6 +164,15 @@ function sample(wx,h){
 }
 const layer=()=>{const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');return c;};
 
+// A detached canvas can still receive a pending restoration. Keep only its
+// context, never the scene, until the browser delivers that one event.
+export function releaseWebGL(gl){
+  if(!gl)return;
+  const release=()=>gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if(gl.isContextLost())gl.canvas.addEventListener('webglcontextrestored',release,{once:true});
+  else release();
+}
+
 // wall holds the two full-screen canvases. scene is {wx, solar, anim}: the family, a function giving the hour on the
 // reference day, and whether anything may move. onTone gets the painted sky as 24x15 RGBA after every explicit change.
 export function makeSky(wall,scene,onTone,panels,reconcile){
@@ -763,7 +772,7 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   function stop(){
       stopped=true;halt();lower();off.abort();sizes.disconnect();bounds?.disconnect();watched=[];solid=[];tap=null;
       for(const [el,q] of panes)drop(el,q);
-      if(gl&&!gl.isContextLost())gl.getExtension('WEBGL_lose_context')?.loseContext();
+      releaseWebGL(gl);
       gc.width=gc.height=1;gc.remove();fc.remove();wall.style.background='';
   }
   try{

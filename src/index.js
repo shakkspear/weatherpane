@@ -17,7 +17,7 @@ function position(el){
   return ()=>{for(const args of old)style.setProperty(...args)}
 }
 export function createSky(container,options={}){
-  let wx='clear',hour=12,dead=false,glass,engine,firstTone,failed=false
+  let wx='clear',hour=12,dead=false,glass,engine,firstTone
   function read({condition=wx,time,hour:h}){
     if(h===undefined){
       if(time!==undefined&&(typeof time!=='string'||!Object.hasOwn(times,time)))throw RangeError('Invalid time')
@@ -42,11 +42,13 @@ export function createSky(container,options={}){
     if(engine)options.onTone?.(value)
     else firstTone=value
   }
-  function reconcile(){
-    if(!options.refraction||!panels.size||!engine.ok||failed){
+  function reconcile(canvas){
+    if(!options.refraction||!panels.size||!engine.ok){
       glass?.stop();glass=null
     }else if(!glass){
-      glass=makeGlass(wall,{engine,onFail(){failed=true;reconcile();engine.sync()}})
+      glass=makeGlass(wall,{engine,canvas,onRestore(restored){
+        glass=null;reconcile(restored);engine.sync()
+      }})
     }
   }
   function sync(){reconcile();engine.sync();glass?.measure()}
