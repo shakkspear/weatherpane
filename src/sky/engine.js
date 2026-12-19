@@ -335,6 +335,8 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
   function reset(){
     const count=Math.min(BUDGET.maxParticles,Math.ceil(p.particles.countPerMP*W*H/1e6));
     drops=Array.from({length:count},(_,i)=>({x:rand()*W,y:rand()*H,z:.48+rand()*.83,i}));
+    // Lightning also depends on the wall bounds, even when no panel moved.
+    cut=framed=null;
     traces=[];strike=rumble=null;nextStrike=time+1.8;
   }
   function hit(r,x,kind){

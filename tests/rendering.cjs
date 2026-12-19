@@ -85,6 +85,30 @@ async function test(){
         assert.deepEqual(result,[[layer==='sky'?'gradient':'webgl',false],['webgl',1,true],true,0])
       })
     }
+    await check('2D lightning covers an enlarged sky',async page=>{
+      await page.clock.install()
+      await page.evaluate(()=>{
+        Object.defineProperty(navigator,'gpu',{value:undefined})
+        window.corners={}
+        const ctx=CanvasRenderingContext2D.prototype,clip=ctx.clip
+        ctx.clip=function(path,rule){
+          if(rule==='evenodd'){
+            const {width,height}=this.canvas
+            corners[width]=this.isPointInPath(path,width-5,height-5,rule)
+          }
+          return clip.apply(this,arguments)
+        }
+        window.sky=lib.createSky(host,{condition:'storm'})
+      })
+      await page.clock.runFor(2600)
+      await page.evaluate(()=>{
+        host.style.width='740px'
+        host.style.height='480px'
+        dispatchEvent(new Event('resize'))
+      })
+      await page.clock.runFor(2600)
+      assert.deepEqual(await page.evaluate(()=>{sky.stop();return corners}),{460:true,800:true})
+    })
   }finally{await browser.close()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1})
