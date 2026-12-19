@@ -109,6 +109,28 @@ async function test(){
       await page.clock.runFor(2600)
       assert.deepEqual(await page.evaluate(()=>{sky.stop();return corners}),{460:true,800:true})
     })
+    await check('reduced motion rechecks DPR on set and resume',async page=>{
+      const result=await page.evaluate(()=>{
+        const sky=lib.createSky(host,{condition:'rain',refraction:true})
+        sky.attachGlass(pane)
+        const sizes=()=>[...host.querySelectorAll('.wp-wall canvas')].slice(1).map(c=>[c.width,c.height])
+        // A density change can precede the browser's resize or media notification.
+        const setDpr=d=>Object.defineProperty(window,'devicePixelRatio',{value:d,configurable:true})
+        setDpr(2)
+        sky.set({condition:'snow'})
+        const changed=sizes()
+        let hidden=true
+        Object.defineProperty(document,'hidden',{get:()=>hidden})
+        document.dispatchEvent(new Event('visibilitychange'))
+        setDpr(1.5)
+        hidden=false
+        document.dispatchEvent(new Event('visibilitychange'))
+        const resumed=sizes()
+        sky.stop()
+        return [changed,resumed]
+      })
+      assert.deepEqual(result,[[[920,600],[920,600]],[[690,450],[690,450]]])
+    },{reducedMotion:'reduce'})
   }finally{await browser.close()}
 }
 test().catch(e=>{console.error(e);process.exitCode=1})

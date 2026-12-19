@@ -753,6 +753,8 @@ export function makeSky(wall,scene,onTone,panels,reconcile){
     if(!live()){strike=rumble=null;lower();for(const [el,q] of panes)drop(el,q);}
     else if(hotLayer&&!p.flashIntervalS)lower();
     if(document.hidden)return;
+    // A static sky has no animation frame to catch a delayed density change.
+    if(dpr!==devicePixelRatio){dpr=devicePixelRatio;fit();framed=null;}
     due=notify;p=sample(scene.wx,scene.solar());
     measure();
     sky();
