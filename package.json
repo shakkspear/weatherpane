@@ -1,6 +1,6 @@
 {
   "name": "weatherpane",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "cssPrefix": "wp",
@@ -15,11 +15,17 @@
     "./react": {
       "types": "./dist/react.d.ts",
       "import": "./dist/react.js"
+    },
+    "./met": {
+      "types": "./dist/met.d.ts",
+      "node": {
+        "import": "./dist/met.js"
+      }
     }
   },
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/lifecycle.cjs && node tests/react.cjs && node tests/rendering.cjs"
+    "test": "node tests/lifecycle.cjs && node tests/react.cjs && node tests/rendering.cjs && node --test tests/met-*.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

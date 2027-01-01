@@ -1,0 +1,18 @@
+{
+  "type": "Feature",
+  "geometry": {"type": "Point", "coordinates": [10, 60.1, 267]},
+  "properties": {
+    "meta": {"updated_at": "2020-06-10T13:04:26Z"},
+    "timeseries": [
+      {
+        "time": "2020-06-10T13:00:00Z",
+        "data": {
+          "instant": {"details": {"air_temperature": 20.7}},
+          "next_12_hours": {"summary": {"symbol_code": "partlycloudy_day"}},
+          "next_1_hours": {"summary": {"symbol_code": "partlycloudy_day"}},
+          "next_6_hours": {"summary": {"symbol_code": "partlycloudy_day"}}
+        }
+      }
+    ]
+  }
+}
