@@ -231,3 +231,21 @@ test('network errors, HTTP failures, invalid data and unsolicited 304 cannot cau
   }
   assert.equal(calls.length, 5)
 })
+
+test('Brisbane recording advances to the next hour without refetching despite past Expires', async t => {
+  // First two hourly summaries from MET Norway, trimmed under CC BY 4.0.
+  // https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=-27.4698&lon=153.0251
+  const body = JSON.parse(readFileSync(new URL('./fixtures/met-brisbane.json', import.meta.url)))
+  const {forecast, advance, calls} = setup(t, ok({Expires: 'Fri, 01 Jan 2027 00:53:20 GMT'}, body))
+  const location = {lat: -27.4698, lon: 153.0251}
+  const received = new Date('2027-01-01T00:53:23.297Z')
+  advance(received.getTime() - start)
+  const scene = await forecast(location)
+  assert.deepEqual(scene, sceneFromMet(body, received))
+  assert.deepEqual([scene.symbolCode, scene.condition, scene.time], ['clearsky_day', 'clear', 'day'])
+  assert.equal(scene.forecastTime, '2027-01-01T00:00:00Z')
+  assert.equal(scene.updatedAt, '2026-12-31T23:21:04Z')
+  advance(Date.parse('2027-01-01T01:00:00Z') - received.getTime())
+  assert.equal((await forecast(location)).forecastTime, '2027-01-01T01:00:00Z')
+  assert.equal(calls.length, 1)
+})
