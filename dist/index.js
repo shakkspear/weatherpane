@@ -3,7 +3,7 @@ struct Scene{size:vec2f,panels:f32,glass:f32,box:array<vec4f,24>,round:array<vec
 @group(0) @binding(0) var<uniform> s:Scene;
 struct V{@builtin(position) at:vec4f,@location(0) p:vec2f,@location(1) @interpolate(flat) a:vec2f,@location(2) @interpolate(flat) b:vec2f,
   @location(3) @interpolate(flat) k:vec4f,@location(4) @interpolate(flat) m:vec2f};
-// k: half width at a and b, brightness in the open, brightness behind glass. m: spread, reach.
+
 @vertex fn vs(@builtin(vertex_index) i:u32,@location(0) ab:vec4f,@location(1) k:vec4f,@location(2) m:vec2f)->V{
   let d=ab.zw-ab.xy;let u=d/max(length(d),.001);let n=vec2f(-u.y,u.x);
   let c=vec2f(f32(i&1u),f32(i>>1u));
@@ -18,14 +18,14 @@ fn inside(p:vec2f)->f32{
   }
   return v;
 }
-// The sharp channel. Neighbouring pieces are joined with max, so joints do not light up.
+
 @fragment fn core(v:V)->@location(0) vec4f{
   let ba=v.b-v.a;let t=clamp(dot(v.p-v.a,ba)/max(dot(ba,ba),.001),0.,1.);
   let d=length(v.p-v.a-ba*t)-mix(v.k.x,v.k.y,t);
   let l=v.k.z*(1.-smoothstep(-.6,.7,d))*(1.-inside(v.p));
   return vec4f(l,l,l*.99,0.);
 }
-// Light gathered from a whole piece of the channel, solved exactly, so the pieces add up without seams or steps.
+
 @fragment fn glow(v:V)->@location(0) vec4f{
   let ba=v.b-v.a;let len=max(length(ba),.001);let u=ba/len;let q=v.p-v.a;
   let t=dot(q,u);let h2=max(dot(q,q)-t*t,0.)+v.m.x*v.m.x;
@@ -119,7 +119,7 @@ void main(){
  float d=min(max(a.x,a.y),0.)+length(max(a,0.))-radius;
  float cover=clamp(.5-d*scale,0.,1.);if(cover<=0.)discard;
  vec2 n=a.x>0.&&a.y>0.?normalize(a):a.x>a.y?vec2(1,0):vec2(0,1);n*=sign(q);
- // How far the change from ordinary panel to glass has reached: a wave that runs out from the origin.
+
  float away=distance(p,wave.xy),front=wave.z-away,k=smoothstep(0.,240.,front);if(wave.w<0.)k=1.-k;
  float ring=exp(-pow((front-70.)/58.,2.))*(1.-smoothstep(200.,2600.,away));
  float bevel=min(radius,min(half_.y,24.)),t=clamp(1.+d/bevel,0.,1.);
@@ -128,7 +128,7 @@ void main(){
  vec3 sharp=clear(p+shift);
  if(bend>.004){sharp.r=clear(p+shift*.9).r;sharp.b=clear(p+shift*1.12).b;}
  vec3 haze=texture2D(soft,(p+shift*.6)/view).rgb;
- // The same veil over every panel, edge to edge, only a little thinner at the rim.
+
  float f=frost*(1.-.45*t*t);
  vec3 glass=mix(sharp*mix(1.05,1.,light)+mist*.05,mix(haze,mist,mix(.30,.62,light)),f);
  glass+=(hash(p*1.7)-.5)*(.008+.016*f);
@@ -141,7 +141,7 @@ void main(){
  float near=distance(p,lamp.xy);
  glass+=k*lamp.z*vec3(.74,.78,1.)*(line*.55*exp(-near/260.)+(.10+.16*f)*exp(-near/95.));
  glass+=ring*.16*(1.+1.4*line);
- // Premultiplied: a highlight brighter than white would leave colour above its own alpha, which Safari shows as fringes.
+
  gl_FragColor=vec4(clamp(glass,0.,1.),1.)*cover;
 }`;function tt(i,{engine:p,lamp:H={},onRestore:m,canvas:I=document.createElement("canvas")}){I.className="wp-glassy",I.setAttribute("aria-hidden","true");let s=I.getContext("webgl",{alpha:!0,antialias:!1,premultipliedAlpha:!0,powerPreference:"low-power"});if(!s)return null;let b=matchMedia("(prefers-reduced-motion: reduce)"),M=i,Q=new AbortController;function z(u){let S=s.createProgram();for(let[T,K]of[[s.VERTEX_SHADER,wt],[s.FRAGMENT_SHADER,u]]){let he=s.createShader(T);if(s.shaderSource(he,K),s.compileShader(he),!s.getShaderParameter(he,s.COMPILE_STATUS))throw Error(s.getShaderInfoLog(he));s.attachShader(S,he)}if(s.bindAttribLocation(S,0,"pos"),s.linkProgram(S),!s.getProgramParameter(S,s.LINK_STATUS))throw Error(s.getProgramInfoLog(S));let v={};for(let T=0;T<s.getProgramParameter(S,s.ACTIVE_UNIFORMS);T++){let{name:K}=s.getActiveUniform(S,T);v[K]=s.getUniformLocation(S,K)}return s.useProgram(S),["sky","fx","soft"].forEach((T,K)=>v[T]&&s.uniform1i(v[T],K)),{pr:S,u:v}}let W;try{W={copy:z(Ct),down:z(At),up:z(Dt),pane:z(kt)}}catch(u){return s.getExtension("WEBGL_lose_context")?.loseContext(),console.warn("Glass fallback",u),null}s.bindBuffer(s.ARRAY_BUFFER,s.createBuffer()),s.bufferData(s.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),s.STATIC_DRAW),s.enableVertexAttribArray(0),s.vertexAttribPointer(0,2,s.FLOAT,!1,0,0),s.pixelStorei(s.UNPACK_PREMULTIPLY_ALPHA_WEBGL,!0);let E=()=>{let u=s.createTexture();s.bindTexture(s.TEXTURE_2D,u);for(let[S,v]of[[s.TEXTURE_MIN_FILTER,s.LINEAR],[s.TEXTURE_MAG_FILTER,s.LINEAR],[s.TEXTURE_WRAP_S,s.CLAMP_TO_EDGE],[s.TEXTURE_WRAP_T,s.CLAMP_TO_EDGE]])s.texParameteri(s.TEXTURE_2D,S,v);return s.texImage2D(s.TEXTURE_2D,0,s.RGBA,1,1,0,s.RGBA,s.UNSIGNED_BYTE,new Uint8Array(4)),u},n=E(),L=E(),P=[],y=0,_=0,J=1,d=[],C=!0,B=0,D=0,A=0,g=0,X=null,ne=!1,Se=0,ee=null;function Fe(){P.forEach(u=>{s.deleteTexture(u.t),s.deleteFramebuffer(u.f)}),P=[3,6,12,24,48].map(u=>{let S=Math.max(2,Math.round(y/u)),v=Math.max(2,Math.round(_/u)),T=E(),K=s.createFramebuffer();return s.texImage2D(s.TEXTURE_2D,0,s.RGBA,S,v,0,s.RGBA,s.UNSIGNED_BYTE,null),s.bindFramebuffer(s.FRAMEBUFFER,K),s.framebufferTexture2D(s.FRAMEBUFFER,s.COLOR_ATTACHMENT0,s.TEXTURE_2D,T,0),{w:S,h:v,t:T,f:K}})}function ge({pr:u,u:S},v,T,K){s.useProgram(u),s.bindFramebuffer(s.FRAMEBUFFER,T.f),s.viewport(0,0,T.w,T.h),s.uniform1f(S.up,1),s.uniform4f(S.box,0,0,1,1),s.uniform2f(S.view,1,1),s.activeTexture(s.TEXTURE0),s.bindTexture(s.TEXTURE_2D,v.t),S.texel&&s.uniform2f(S.texel,.5/v.w,.5/v.h),K?.(S),s.drawArrays(s.TRIANGLE_STRIP,0,4)}function Ie(){C=!1,s.disable(s.BLEND),s.activeTexture(s.TEXTURE1),s.bindTexture(s.TEXTURE_2D,L),ge(W.copy,{t:n},P[0],u=>s.uniform1f(u.dim,ie));for(let u=1;u<P.length;u++)ge(W.down,P[u-1],P[u]);for(let u=P.length-1;u>1;u--)ge(W.up,P[u],P[u-1])}let w=u=>getComputedStyle(M).getPropertyValue(u),F=u=>(u.match(/[\d.]+/g)||[0,0,0,0]).map(Number),ie=1,G=!1,O=[.6,.7,.85],Z=u=>{let[S,v,T,K=1]=F(w(u));return[S/255,v/255,T/255,K]};function R(){ie=Number(w("--wp-dim"))||1,G=M.dataset.mode==="light";let[u,S,v]=Z("--wp-glass");O=G?[u,S,v].map(T=>T+(1-T)*.45):[u,S,v].map(T=>T*1.5+.16),C=!0}let Y=14;function $(){ee=H.current?.at()||ee;let u=Z("--wp-glass");d=p.boxes.map(({x:S,y:v,w:T,h:K,round:he})=>({x:S,y:v,w:T,h:K,radius:Math.min(he,K/2,T/2),tint:u}))}let re=0;function N(){y=Math.max(1,i.clientWidth),_=Math.max(1,i.clientHeight),re=devicePixelRatio,J=Math.min(devicePixelRatio,2,Math.sqrt(32e5/(y*_))),I.width=Math.round(y*J),I.height=Math.round(_*J),Fe(),R(),$()}function ae(u){if(B=0,ne)return;if(!X&&A&&u-A<(p.busy?p.brisk?0:31:64)&&!b.matches)return ce();if(xe){let V=xe;xe=null,ta("fx",V)}A&&!b.matches&&(g+=Math.min(100,u-A)/1e3),A=u,C&&Ie(),s.bindFramebuffer(s.FRAMEBUFFER,null),s.viewport(0,0,I.width,I.height),s.clearColor(0,0,0,0),s.clear(s.COLOR_BUFFER_BIT),s.enable(s.BLEND),s.blendFunc(s.ONE,s.ONE_MINUS_SRC_ALPHA);let{pr:S,u:v}=W.pane;s.useProgram(S),[n,L,P[1].t].forEach((V,fe)=>{s.activeTexture(s.TEXTURE0+fe),s.bindTexture(s.TEXTURE_2D,V)}),(!ee||X?.dir<0)&&$();let T={x:-999,y:-999,...ee,v:H.current?.glow||0},K=Math.hypot(y,_)+400,he=K;if(X){D||(D=u);let V=b.matches?1:Math.min(1,(u-D)/X.ms);if(he=K*(1-(1-V)**2.2),V===1){let{done:fe}=X;if(X.dir<0){fe?.();return}X=null,he=K,fe?.()}}s.uniform1f(v.up,-1),s.uniform2f(v.view,y,_),s.uniform1f(v.dim,ie),s.uniform1f(v.light,+G),s.uniform1f(v.scale,J),s.uniform3fv(v.mist,O),s.uniform3f(v.lamp,T.x,T.y,T.v),s.uniform4f(v.wave,T.x,T.y,X?he:K*3,X?.dir??1);let sa=-2.2+Math.sin(g/17)*.9;s.uniform1f(v.frost,b.matches?.5:.5-.5*Math.cos(6.28318*(g/Y+.25))),s.uniform2f(v.sun,Math.cos(sa),Math.sin(sa));for(let V of d)s.uniform4f(v.box,V.x-1,V.y-1,V.w+2,V.h+2),s.uniform4f(v.rect,V.x,V.y,V.w,V.h),s.uniform1f(v.radius,V.radius),s.uniform4fv(v.tint,V.tint),s.drawArrays(s.TRIANGLE_STRIP,0,4);Se++,(!b.matches||X)&&ce()}let ce=()=>{!B&&!ne&&!document.hidden&&(B=requestAnimationFrame(ae))},xe=null;function Ge(u,S){u==="fx"?xe=S:ta(u,S),ce()}function ta(u,S){s.activeTexture(s.TEXTURE0),s.bindTexture(s.TEXTURE_2D,u==="sky"?n:L),S&&S.width>1&&s.texImage2D(s.TEXTURE_2D,0,s.RGBA,s.RGBA,s.UNSIGNED_BYTE,S),C=!0}let Pe=(u,S,v)=>u.addEventListener(S,v,{signal:Q.signal,passive:!0});Pe(window,"resize",()=>{y===Math.max(1,i.clientWidth)&&_===Math.max(1,i.clientHeight)?$():N(),ce()}),window.addEventListener("scroll",()=>{$(),ce()},{signal:Q.signal,capture:!0,passive:!0}),Pe(document,"visibilitychange",()=>{cancelAnimationFrame(B),B=A=0,ce()}),Pe(b,"change",ce),I.addEventListener("webglcontextlost",u=>{u.preventDefault(),se(),Q=new AbortController,I.addEventListener("webglcontextrestored",()=>{Q.abort(),m(I)},{once:!0,signal:Q.signal}),p.sync()},{signal:Q.signal});let Ee=new MutationObserver(()=>{R(),ce()});Ee.observe(M,{attributes:!0,attributeFilter:["data-mode","style"]});let ye=new ResizeObserver(()=>{N(),ce()});try{ye.observe(i),i.append(I),N(),p.tap(Ge)}catch(u){throw oe(),u}function se(){ne=!0,cancelAnimationFrame(B),Q.abort(),ye.disconnect(),Ee.disconnect(),p.tap(null),I.remove()}function oe(){se(),Fa(s)}return{canvas:I,measure(){ne||(re!==devicePixelRatio?N():(R(),$()),ce())},run(u,S){X={dir:u,ms:u>0?1500:950,done:S},D=0,A=0,$(),ce()},stop:oe,get drawn(){return Se},get panes(){return d.length}}}var va=i=>.2126*i[0]+.7152*i[1]+.0722*i[2],ea=(i,p,H)=>Math.min(H,Math.max(p,i)),Sa=(i,p)=>"rgba("+i.map(H=>Math.round(Math.min(255,H))).join()+","+p.toFixed(3)+")",Rt=(i,p,H)=>i+(p-i)*H;function st(i,p){let H=p.dataset.mode==="light",m=[];for(let g=0;g<i.length;g+=4)m.push([i[g],i[g+1],i[g+2]]);let I=m.slice(0,216),s=[0,1,2].map(g=>I.reduce((X,ne)=>X+ne[g],0)/I.length),b=m.map(va).sort((g,X)=>g-X),M=b[Math.floor(b.length*.96)],Q=b[Math.floor(b.length*.04)],z=H?1:ea(150/M,.58,1),W=M*z,E=(g,X)=>p.style.setProperty(g,X),n=H?s.map(g=>g+(255-g)*.93):s.map(g=>g*36/Math.max(20,va(s))),L=va(n),P=H?ea((222-Q)/(L-Q),.62,.92):ea((W-70)/(W-L),.5,.84),y=H?n:n.map(g=>g*1.35+6);E("--wp-glass",Sa(n,P)),E("--wp-pop",Sa(H?n.map(g=>g+(255-g)*.4):n.map(g=>g*1.1+4),1)),E("--wp-glass2",Sa(y,Math.min(.94,P+.06))),E("--wp-dim",z.toFixed(3));let _=m.slice(0,72).map(va).sort((g,X)=>g-X),J=_[58]*z,d=_[4]*z,C=H&&_[36]>168,B=C?ea((185-d)/(250-d),0,.75):ea(1-118/J,0,.5);E("--wp-sky-ink",C?"#1d1d1f":"#fff"),E("--wp-scrim",Sa(C?[250,250,252]:s.map(g=>g*.12),B));let D=m.slice(0,48),A=C?[250,250,252]:s.map(g=>g*.12);return"rgb("+[0,1,2].map(g=>Math.round(Rt(D.reduce((X,ne)=>X+ne[g],0)/D.length*z,A[g],B)))+")"}var lt=`.wp-wall{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
 .wp-wall canvas{position:absolute;inset:0;width:100%;height:100%;filter:brightness(var(--wp-dim,1))}

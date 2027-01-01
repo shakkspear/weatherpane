@@ -45,6 +45,36 @@
 - `renderer` 返回 webgl 或 gradient。缺少 WebGL 时显示静态渐变，缺少 WebGPU 时用 Canvas 2D 画闪电。`hdr` 表示高动态范围闪电渲染器是否激活。页面隐藏时暂停，遵循系统减少动态效果设置。雷暴含闪光。
 - 已安装 React 时，从 `weatherpane/react` 导入 `useSky`，调用 `const sky = useSky(containerRef, {condition:'snow'})`。挂载后在 effect 中访问 `sky.current`，卸载时自动清理。
 
+## 接入 MET Norway 预报（可选，仅 Node.js）
+
+构建后运行 `node examples/met-server.mjs --replay`，打开 http://127.0.0.1:3000 就能离线回放[挪威的预报记录](https://api.met.no/doc/ForecastJSON)。要看布里斯班最新预报，先由有权限的人阅读、理解并接受 [MET 服务条款](https://api.met.no/doc/TermsOfService)，再把环境变量 `MET_USER_AGENT` 设为自己的真实应用名和联系网址或邮箱，运行 `node examples/met-server.mjs`。请勿借用别人的身份。完整代码见[本地示例](examples/met-server.mjs)。
+
+~~~js
+// 服务端，Node 22。所有请求共用同一个客户端。
+import {createMet} from 'weatherpane/met'
+const met = createMet({userAgent: process.env.MET_USER_AGENT})
+const forecast = await met.forecast({lat: -27.4698, lon: 153.0251})
+// 在服务端的 /weather 路由以 JSON 返回 forecast。
+~~~
+
+~~~js
+// 浏览器
+import {createSky} from 'weatherpane'
+const response = await fetch('/weather')
+if (!response.ok) throw Error('暂时无法获取预报')
+const forecast = await response.json()
+createSky(document.querySelector('#sky'), forecast)
+document.querySelector('#credit').textContent = forecast.attribution
+~~~
+
+返回值含天气 `condition`、时段 `time`、原始天气码 `symbolCode`、预报起始时间 `forecastTime`、模型更新时间 `updatedAt`（如有）和署名 `attribution`。请在页面上展示署名。天气数据来自 [MET Norway](https://api.met.no/)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可映射为 weatherpane 场景。测试用的预报节选也采用该许可。
+
+[映射表](src/met/symbols.js)为每个天气码选择最贴近的预设。仅凭这些码无法判断烟雾等所有效果。日出和日落时段各取当地太阳升落前后 30 分钟，重叠时取较近的一次。已有 GeoJSON 预报时，可从同一子路径导入 `sceneFromMet(feature, date)`，传入 `Date` 对象回放指定时刻。没有覆盖该时刻的预报或遇到未知天气码时会抛错。
+
+客户端把经纬度截到小数点后四位，合并并发请求，在内存中缓存最多 256 个地点。遵守 `Expires`，全球统一至少隔 3 小时才重新请求同一地点，失败后也一样。收到有效的 `Last-Modified` 时，下次会用 `If-Modified-Since` 询问数据有无更新，收到 304 就复用缓存。429 会暂停整个客户端并逐次延长等待，遵守 `Retry-After`。403 会停止新下载，需检查身份和访问限制后重建客户端。失败会抛错，不自动重试或回退到过期预报。
+
+多进程部署和服务重启时，请统一管理缓存与流量，确保整个应用每秒少于 20 次请求，避免集中轮询。各地区更新间隔见 [Locationforecast 2.0 文档](https://api.met.no/weatherapi/locationforecast/2.0/documentation)。原单文件演示页不会连接 MET。
+
 ## 开发
 
 使用 Node 22，执行 `npm install` 安装开发依赖，`npm run build` 生成模块、类型声明和单文件演示。装好 Playwright Chromium 后运行 `npm test` 检查暂停和销毁。截图网格每行两种天气，按 labels 顺序排列，每组依次为日出、白天、日落、夜间。

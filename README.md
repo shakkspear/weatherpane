@@ -45,6 +45,36 @@ Open the downloaded demo/index.html directly or copy it to a static host. For an
 - `renderer` reports webgl or gradient. Without WebGL the sky is static. Lightning uses Canvas 2D when WebGPU is unavailable. `hdr` indicates an active high dynamic range renderer. Motion pauses in hidden tabs and respects reduced motion. Storm scenes can flash.
 - With React installed, import `useSky` from `weatherpane/react` and call `const sky = useSky(containerRef, {condition:'snow'})`. The hook owns cleanup. Access `sky.current` in an effect after mounting.
 
+## MET Norway forecasts (optional, Node.js)
+
+The [local example](examples/met-server.mjs) serves a Brisbane sky at http://127.0.0.1:3000. After building, run `node examples/met-server.mjs --replay` for an offline preview using a [recorded Norwegian forecast](https://api.met.no/doc/ForecastJSON). For live data, an authorized person must first read, understand and accept [MET’s terms](https://api.met.no/doc/TermsOfService). Set `MET_USER_AGENT` to your real app name and contact URL or email, then run `node examples/met-server.mjs`. Never reuse someone else’s identity.
+
+~~~js
+// Server, Node 22. Reuse one client for every request.
+import {createMet} from 'weatherpane/met'
+const met = createMet({userAgent: process.env.MET_USER_AGENT})
+const forecast = await met.forecast({lat: -27.4698, lon: 153.0251})
+// Return forecast as JSON from your server's /weather route.
+~~~
+
+~~~js
+// Browser
+import {createSky} from 'weatherpane'
+const response = await fetch('/weather')
+if (!response.ok) throw Error('Forecast unavailable')
+const forecast = await response.json()
+createSky(document.querySelector('#sky'), forecast)
+document.querySelector('#credit').textContent = forecast.attribution
+~~~
+
+The result includes `condition`, `time`, the original `symbolCode`, the period start (`forecastTime`), the model update (`updatedAt`, if supplied) and `attribution`. Display the credit with the sky. Weather data by [MET Norway](https://api.met.no/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted to weatherpane scenes. This also covers the trimmed forecast fixture.
+
+The [mapping](src/met/symbols.js) selects the closest preset for each MET symbol. A forecast cannot identify every effect, such as smoke. Sunrise and sunset span 30 minutes on either side of the local solar event. The closest event wins when those windows overlap. Use `sceneFromMet(feature, date)` from the same subpath to render a saved GeoJSON forecast at a given `Date`. A missing period or unknown symbol throws.
+
+The client truncates coordinates to four decimals, shares concurrent downloads and caches up to 256 locations in memory. It honors `Expires` and waits at least three hours worldwide, including after failures, before rechecking a location. It sends `If-Modified-Since` when possible and reuses data on 304. A 429 pauses the client with increasing backoff and respects `Retry-After`. A 403 stops new downloads until you fix identification or access and recreate the client. Errors propagate without automatic retries or stale fallback.
+
+Coordinate caches and traffic across processes and restarts. Keep the application below 20 requests per second and avoid synchronized polling. See [Locationforecast 2.0](https://api.met.no/weatherapi/locationforecast/2.0/documentation) for regional update intervals. The standalone demo never contacts MET.
+
 ## Development
 
 Use Node 22 and install development dependencies with `npm install`. Run `npm run build` for the module, declarations and self-contained demo. With Playwright Chromium installed, `npm test` checks lifecycle and cleanup. The screenshot grid pairs two conditions per row in label order, each from sunrise to night.
